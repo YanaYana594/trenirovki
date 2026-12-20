@@ -115,6 +115,15 @@ main{padding:18px 0 120px}
 .bk button{flex:1 1 140px;min-height:48px;border:0;border-radius:12px;font-weight:800;font-size:15px}
 .bk .exp{background:var(--pri);color:#fff}
 .bk .imp{background:var(--card)}
+.hs .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hs .acts .del{margin-top:0}
+.hs .snd{border:0;background:var(--pri);color:#fff;border-radius:10px;min-height:40px;padding:0 14px;font-size:14px;font-weight:800}
+.shr h3{font-size:19px;margin-bottom:6px}
+.shr p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.shr pre{white-space:pre-wrap;font:14px/1.45 system-ui,sans-serif;background:var(--card);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.shr .bt{display:block;width:100%;text-align:center;text-decoration:none;min-height:50px;line-height:50px;border:0;border-radius:14px;font-weight:800;font-size:16px;margin-bottom:8px;background:var(--card);color:var(--ink)}
+.shr .bt.main{background:var(--acc);color:#fff}
+.shr .bt.tg{background:#2aabee;color:#fff}.shr .bt.wa{background:#25d366;color:#fff}
 </style>
 <div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true"><button class="x" id="close">Закрыть</button><div id="sheetBody"></div></div></div>
 
@@ -241,7 +250,7 @@ $('#save').addEventListener('click',()=>{
  sessions=[obj].concat(sessions);
  if(!ls.set('a3sessions',sessions)){toast('Не получилось сохранить на устройстве',3000);refreshNote();return}
  renderHist();
- draft[day]={};ls.set('a3draft',draft);renderWork();window.scrollTo(0,0);toast('Тренировка сохранена');
+ draft[day]={};ls.set('a3draft',draft);renderWork();window.scrollTo(0,0);openShare(obj,true);
 });
 
 /* ---------- техника ---------- */
@@ -258,11 +267,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 /* ---------- история и резервная копия ---------- */
 function renderHist(){const h=$('#hist');
  const bk=`<div class="bk"><h2>Резервная копия</h2><p>Сохрани историю в файл, чтобы не потерять её при смене телефона или очистке браузера. Потом этот файл можно загрузить обратно.</p><div class="row"><button class="exp" id="exportBtn">Сохранить копию в файл</button><button class="imp" id="importBtn">Загрузить копию из файла</button></div></div>`;
- const list=!sessions.length?'<p class="empty">Здесь появятся сохранённые тренировки.</p>':sessions.map(s=>{const D=DAYS[s.day]||{n:'Тренировка',t:''};return `<article class="hs"><div class="hh"><h3>${esc(D.n)} · ${esc(D.t)}</h3><span class="dt">${esc(fmtD(s.date))}</span></div><ul>${Object.keys(s.ex||{}).filter(k=>EX[k]).map(k=>`<li><b>${EX[k].n}:</b> ${setTxt(k,s.ex[k])}</li>`).join('')}</ul><button class="del" data-del="${esc(s.sid)}">Удалить</button></article>`}).join('');
+ const list=!sessions.length?'<p class="empty">Здесь появятся сохранённые тренировки.</p>':sessions.map(s=>{const D=DAYS[s.day]||{n:'Тренировка',t:''};return `<article class="hs"><div class="hh"><h3>${esc(D.n)} · ${esc(D.t)}</h3><span class="dt">${esc(fmtD(s.date))}</span></div><ul>${Object.keys(s.ex||{}).filter(k=>EX[k]).map(k=>`<li><b>${EX[k].n}:</b> ${setTxt(k,s.ex[k])}</li>`).join('')}</ul><div class="acts"><button class="snd" data-send="${esc(s.sid)}">Отправить Яне</button><button class="del" data-del="${esc(s.sid)}">Удалить</button></div></article>`}).join('');
  h.innerHTML=bk+list}
 $('#hist').addEventListener('click',ev=>{
  if(ev.target.closest('#exportBtn')){exportData();return}
  if(ev.target.closest('#importBtn')){const f=$('#importFile');f.value='';f.click();return}
+ const sb=ev.target.closest('[data-send]');if(sb){const s=sessions.find(x=>x.sid===sb.dataset.send);if(s)openShare(s,false);return}
  const b=ev.target.closest('[data-del]');if(!b)return;
  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Точно удалить? Нажми ещё раз';return}
  const id=b.dataset.del;sessions=sessions.filter(s=>s.sid!==id);ls.set('a3sessions',sessions);renderHist();refreshLast();toast('Удалено')});
@@ -291,6 +301,19 @@ $('#importFile').addEventListener('change',ev=>{
  r.onerror=()=>toast('Не получилось прочитать файл',3000);
  r.readAsText(file);
 });
+
+/* ---------- отправить Яне ---------- */
+function plainSets(k,sets){const t=EX[k]&&EX[k].t;return (sets||[]).map(x=>{const w=x.w!=null?x.w:'',r=x.r!=null?x.r:'—';return t==='w'?(w!==''?w+'×'+r:r+' повт'):t==='d'?(w!==''?w+' кг · ':'')+r+' м':t==='t'?r+' с':r+''}).join(', ')}
+function shareText(s){const D=DAYS[s.day]||{n:'Тренировка',t:''};
+ return '💪 Тренировка '+fmtD(s.date)+'\n'+D.n+' · '+D.t+'\n\n'+Object.keys(s.ex||{}).filter(k=>EX[k]).map(k=>'• '+EX[k].n+': '+plainSets(k,s.ex[k])).join('\n')}
+function openShare(s,justSaved){const txt=shareText(s),u=encodeURIComponent(txt);
+ $('#sheetBody').innerHTML=`<div class="shr"><h3>${justSaved?'Тренировка сохранена 🎉':'Отправить тренировку'}</h3><p>Отправь Яне, как прошла тренировка:</p><pre>${esc(txt)}</pre>${navigator.share?'<button class="bt main" id="shNative">Отправить Яне</button>':''}<a class="bt tg" href="https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${u}" target="_blank" rel="noopener">Через Telegram</a><a class="bt wa" href="https://wa.me/?text=${u}" target="_blank" rel="noopener">Через WhatsApp</a><button class="bt" id="shCopy">Скопировать текст</button></div>`;
+ $('#sheet').hidden=false;
+ const nb=$('#shNative');if(nb)nb.addEventListener('click',()=>{navigator.share({text:txt}).then(closeSheet).catch(()=>{})});
+ $('#shCopy').addEventListener('click',()=>{const done=()=>toast('Текст скопирован — вставь его в сообщение Яне',2500);
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done).catch(()=>fallbackCopy(txt,done));else fallbackCopy(txt,done)});
+}
+function fallbackCopy(txt,done){const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){toast('Не получилось скопировать')}ta.remove()}
 
 /* ---------- вкладки ---------- */
 function showTab(t){['work','tech','hist'].forEach(x=>$('#'+x).hidden=x!==t);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('#savebar').hidden=t!=='work';window.scrollTo(0,0)}
